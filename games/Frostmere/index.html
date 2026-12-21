@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Frostmere — a festive walking sandbox</title>
+  <meta name="description" content="A cosy, snowy, festive third-person walking sandbox built with Three.js." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23c8202c'/%3E%3Cpath d='M32 10 L46 34 H38 L48 50 H16 L26 34 H18Z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="src/style.css" />
+</head>
+<body>
+  <canvas id="game" tabindex="0"></canvas>
+
+  <!-- loading -->
+  <div id="loading" class="screen">
+    <div class="card">
+      <h1>Frostmere</h1>
+      <p class="sub">a festive walking sandbox</p>
+      <div class="bar"><div id="load-fill"></div></div>
+      <p id="load-text">Starting…</p>
+    </div>
+  </div>
+
+  <!-- title / pause -->
+  <div id="start" class="screen hidden">
+    <div class="card wide">
+      <h1>Frostmere</h1>
+      <p class="sub">Wander the snowy island, find its nine places, walk with the elves, and say hello to Ember, the red-nosed reindeer. Ask the elves for a dance!</p>
+      <button id="start-btn" class="primary">Start walking</button>
+      <div class="controls-grid">
+        <div><kbd>W A S D</kbd> walk</div>
+        <div><kbd>Shift</kbd> run (hold)</div>
+        <div><kbd>Space</kbd> jump</div>
+        <div><kbd>Mouse</kbd> look &nbsp; <kbd>Wheel</kbd> zoom</div>
+        <div><kbd>E</kbd> talk / interact</div>
+        <div><kbd>Enter</kbd> say something</div>
+        <div><kbd>Q</kbd> shout</div>
+        <div><kbd>1-4</kbd> quick phrases (4 = dance!)</div>
+        <div><kbd>M</kbd> map</div>
+        <div><kbd>P</kbd> photo mode</div>
+        <div><kbd>R</kbd> toggle always-run</div>
+        <div><kbd>Esc</kbd> pause / settings</div>
+      </div>
+      <p class="pad-hint">Gamepad: left stick move · right stick look · A jump · X interact · Y shout · B chat · RT run · Back map</p>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="compass"><div id="compass-strip"></div><div class="compass-needle"></div></div>
+    <div id="progress" title="Places discovered"><span id="progress-count">0/9</span> places</div>
+    <div id="hud-buttons">
+      <button id="btn-map" title="Map (M)">🗺</button>
+      <button id="btn-mute" title="Mute">🔊</button>
+      <button id="btn-settings" title="Settings (Esc)">⚙</button>
+    </div>
+    <div id="hint" class="hidden"></div>
+    <div id="toasts"></div>
+    <div id="fps" class="hidden"></div>
+    <div id="photo-label" class="hidden">Photo mode · wheel to zoom · P to exit</div>
+  </div>
+
+  <div id="bubbles"></div>
+
+  <!-- chat -->
+  <form id="chat" class="hidden" autocomplete="off">
+    <input id="chat-input" maxlength="120" placeholder="Say something… (Enter to send, Esc to cancel)" />
+  </form>
+
+  <!-- map -->
+  <div id="map" class="overlay hidden">
+    <div class="map-wrap">
+      <canvas id="map-base" width="640" height="640"></canvas>
+      <canvas id="map-live" width="640" height="640"></canvas>
+    </div>
+    <div class="map-side">
+      <h2>Places</h2>
+      <ul id="place-list"></ul>
+      <p class="muted">M or Esc to close</p>
+    </div>
+  </div>
+
+  <!-- settings -->
+  <div id="settings" class="overlay hidden">
+    <div class="card wide">
+      <h2>Paused</h2>
+      <div class="settings-grid">
+        <label>Character textures
+          <select id="set-tex">
+            <option value="low">Low (1K · 1.9 MB, elves 1K)</option>
+            <option value="high">High (2K · 2.9 MB, elves 2K)</option>
+          </select>
+        </label>
+        <label>Shadows
+          <select id="set-shadows">
+            <option value="off">Off</option>
+            <option value="low">Low</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <label>Render scale <span id="val-scale"></span>
+          <input type="range" id="set-scale" min="0.5" max="2" step="0.05" />
+        </label>
+        <label>Snowfall
+          <select id="set-snow">
+            <option value="off">Off</option>
+            <option value="light">Light</option>
+            <option value="heavy">Heavy</option>
+          </select>
+        </label>
+        <label>Plant density <span id="val-grass"></span>
+          <input type="range" id="set-grass" min="0" max="1" step="0.05" />
+        </label>
+        <label>Time of day <span id="val-time"></span>
+          <input type="range" id="set-time" min="0" max="24" step="0.25" />
+        </label>
+        <label class="inline"><input type="checkbox" id="set-cycle" /> Day/night cycle</label>
+        <label>Volume <span id="val-vol"></span>
+          <input type="range" id="set-vol" min="0" max="1" step="0.05" />
+        </label>
+        <label>Mouse sensitivity <span id="val-sens"></span>
+          <input type="range" id="set-sens" min="0.2" max="3" step="0.1" />
+        </label>
+        <label class="inline"><input type="checkbox" id="set-invert" /> Invert look Y</label>
+        <label class="inline"><input type="checkbox" id="set-follow" /> Camera auto-follow</label>
+        <label class="inline"><input type="checkbox" id="set-fps" /> Show FPS</label>
+      </div>
+      <div class="row">
+        <button id="btn-resume" class="primary">Resume</button>
+        <button id="btn-reset">Reset discoveries</button>
+        <button id="btn-respawn">Return to village</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- touch controls -->
+  <div id="touch-ui">
+    <div id="touch-joystick"><div class="knob"></div></div>
+    <div id="touch-buttons">
+      <button data-touch-key="Space">Jump</button>
+      <button data-touch-key="KeyE">Talk</button>
+      <button data-touch-key="KeyQ">Shout</button>
+      <button data-touch-key="Enter">Chat</button>
+      <button data-touch-key="KeyM">Map</button>
+      <button data-touch-key="Escape">❚❚</button>
+    </div>
+  </div>
+
+  <div id="error" class="screen hidden"><div class="card"><h2>Something went wrong</h2><p id="error-text"></p></div></div>
+
+  <!-- game.js is built from src/ by tools/build.ps1, so the game runs by opening this file directly -->
+  <script src="game.js"></script>
+</body>
+</html>
